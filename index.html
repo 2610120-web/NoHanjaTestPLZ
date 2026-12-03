@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>한문 독음 시험</title>
+<style>
+body {
+  font-family: sans-serif;
+  background: #f2f4f8;
+  margin: 0;
+  padding: 30px 15px;
+  color: #222;
+}
+.container {
+  max-width: 650px;
+  margin: auto;
+  background: white;
+  padding: 30px;
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #0001;
+}
+h1 { text-align: center; }
+.progress {
+  background: #e5e7eb;
+  height: 9px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#bar {
+  height: 100%;
+  background: #3985d6;
+  width: 0%;
+  transition: width .3s;
+}
+#number {
+  text-align: right;
+  color: #666;
+  margin: 15px 0;
+}
+.question {
+  background: #f2f4f8;
+  padding: 35px 15px;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 29px;
+  line-height: 1.7;
+  margin: 25px 0;
+  word-break: keep-all;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 110px;
+  padding: 15px;
+  font-size: 17px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  resize: vertical;
+}
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 10px;
+  background: #3985d6;
+  color: white;
+  font-size: 17px;
+  cursor: pointer;
+}
+button:disabled {
+  background: #aaa;
+  cursor: default;
+}
+.result {
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 10px;
+  background: #f2f4f8;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.correct { color: #16834a; font-weight: bold; }
+.wrong { color: #d33; font-weight: bold; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>한문 독음 시험</h1>
+  <p id="number">1 / 18</p>
+  <div class="progress"><div id="bar"></div></div>
+
+  <div id="quiz">
+    <div class="question" id="hanja"></div>
+    <textarea id="input" placeholder="독음을 입력하세요."></textarea>
+    <button id="submit" onclick="checkAnswer()">정답 제출</button>
+    <div id="feedback" class="result hidden"></div>
+    <button id="next" class="hidden" onclick="nextQuestion()">다음 문제</button>
+  </div>
+
+  <div id="final" class="hidden">
+    <h2>시험 종료!</h2>
+    <h1 id="score"></h1>
+    <p id="percent"></p>
+    <div id="review"></div>
+    <button onclick="restart()">다시 풀기</button>
+  </div>
+</div>
+
+<script>
+const originalQuestions = [
+["金先生者善談笑","김선생자는 선담소라."],
+["嘗訪友人家主人設酌只佐蔬菜","상방우인가러니 주인설작하되 지좌소채하고"],
+["先謝曰家貧市遠絶無兼味",'선사왈: "가빈시원하여 절무겸미하고'],
+["惟淡泊是愧耳","유담박하니 시괴이라."],
+["適有群鷄亂啄庭除","적유군계가 난탁정제라."],
+["金曰大丈夫不惜千金",'김왈: "대장부는 불석천금이라 하니'],
+["當斬吾馬佐酒","당참오마하여 좌주하리라."],
+["主人曰斬一馬騎何物而還",'주인왈: "참일마면 기하물이환고?" 하니'],
+["金曰借鷄騎還",'김왈: "차계기환하리라."'],
+["主人大笑殺鷄餉之","주인이 대소하고 살계향지라."],
+["楚人有涉江者","초인이 유섭강자러니"],
+["其劍自舟中墜於水","기검이 자주중으로 추어수어늘"],
+["遽契其舟曰是吾劍之所從墜",'거계기주왈: "시는 오검지소종추라."'],
+["舟止從其所契者入水求之","주지에 종기소계자하여 입수주지라."],
+["宋人有閔其苗之不長而揠之者","송인이 유민기묘지부장이알지자러니"],
+["芒芒然歸謂其人曰","망망연귀하여 위기인왈:"],
+["今日病矣予助苗長矣",'"금일에 병의로다! 여조묘장의로다!"'],
+["其子趨而往視之苗則槁矣","기자가 추이왕시지하니 묘즉고의라."]
+];
+
+let questions = [];
+let index = 0;
+let score = 0;
+let wrong = [];
+let locked = false;
+
+function shuffle(array) {
+  const result = [...array];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function showQuestion() {
+  locked = false;
+  document.getElementById("number").textContent =
+    `${index + 1} / 18`;
+  document.getElementById("bar").style.width =
+    `${(index + 1) / 18 * 100}%`;
+
+  document.getElementById("hanja").textContent =
+    questions[index][0];
+
+  document.getElementById("input").value = "";
+  document.getElementById("input").disabled = false;
+  document.getElementById("feedback").className = "result hidden";
+  document.getElementById("submit").classList.remove("hidden");
+  document.getElementById("submit").disabled = false;
+  document.getElementById("next").classList.add("hidden");
+}
+
+function checkAnswer() {
+  if (locked) return;
+
+  const userAnswer = document.getElementById("input").value;
+  const correctAnswer = questions[index][1];
+  const feedback = document.getElementById("feedback");
+
+  if (!userAnswer.trim()) {
+    alert("답을 입력해 주세요!");
+    return;
+  }
+
+  locked = true;
+  document.getElementById("input").disabled = true;
+  document.getElementById("submit").classList.add("hidden");
+
+  if (userAnswer === correctAnswer) {
+    score++;
+    feedback.innerHTML =
+      '<span class="correct">정답입니다!</span><br><br>' +
+      '모범 답안: ' + escapeHTML(correctAnswer);
+  } else {
+    wrong.push(questions[index]);
+    feedback.innerHTML =
+      '<span class="wrong">오답입니다.</span><br><br>' +
+      '모범 답안: ' + escapeHTML(correctAnswer) +
+      '<br><br>입력한 답안: ' + escapeHTML(userAnswer);
+  }
+
+  feedback.classList.remove("hidden");
+  document.getElementById("next").classList.remove("hidden");
+}
+
+function escapeHTML(str) {
+  return str.replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function nextQuestion() {
+  index++;
+
+  if (index >= questions.length) {
+    showFinal();
+  } else {
+    showQuestion();
+  }
+}
+
+function showFinal() {
+  document.getElementById("quiz").classList.add("hidden");
+  document.getElementById("final").classList.remove("hidden");
+
+  document.getElementById("score").textContent =
+    `${score} / 18점`;
+
+  document.getElementById("percent").textContent =
+    `정답률: ${(score / 18 * 100).toFixed(1)}%`;
+
+  const review = document.getElementById("review");
+
+  if (wrong.length === 0) {
+    review.textContent = "모든 문제를 맞혔습니다!";
+  } else {
+    review.innerHTML = "<h3>오답 노트</h3>" +
+      wrong.map(q =>
+        `<div class="result">
+          <strong>${escapeHTML(q[0])}</strong><br>
+          ${escapeHTML(q[1])}
+        </div>`
+      ).join("");
+  }
+}
+
+function restart() {
+  index = 0;
+  score = 0;
+  wrong = [];
+  questions = shuffle(originalQuestions);
+  document.getElementById("quiz").classList.remove("hidden");
+  document.getElementById("final").classList.add("hidden");
+  showQuestion();
+}
+
+questions = shuffle(originalQuestions);
+showQuestion();
+</script>
+</body>
+</html>
